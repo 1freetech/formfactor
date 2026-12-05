@@ -5,3 +5,4 @@
 /godot/.godot/
 *.gd.uid
 /build-native/
+/dist/
