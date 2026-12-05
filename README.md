@@ -6,13 +6,18 @@ Wordless icon controls, component previews, local snap assistance and repeat pla
 
 ## Play FormFactor
 
-No compiler or terminal setup is needed for the packaged builds.
+One file. Download it and run it. Nothing to unzip or install.
 
-- **Windows:** [Download FormFactor 1.128 for Windows](https://github.com/1freetech/formfactor/releases/download/latest/FormFactor-1.128-Windows-x64.zip), extract the ZIP, then double-click `PLAY_FORMFACTOR.bat`.
-- **Linux:** [Download FormFactor 1.128 for Linux](https://github.com/1freetech/formfactor/releases/download/latest/FormFactor-1.128-Linux-x64.tar.gz), extract it, then run `PLAY_FORMFACTOR.sh`.
-- **Latest release page:** [FormFactor - Latest Playable Build](https://github.com/1freetech/formfactor/releases/tag/latest)
+- **Windows:** [Download FormFactor-Windows.exe](https://github.com/1freetech/formfactor/releases/download/latest/FormFactor-Windows.exe), then double-click it.
+  Windows may say "Windows protected your PC" because the file is not code-signed yet. Click **More info → Run anyway**.
+- **Linux:** [Download FormFactor-Linux.x86_64](https://github.com/1freetech/formfactor/releases/download/latest/FormFactor-Linux.x86_64), then run:
+  ```bash
+  chmod +x FormFactor-Linux.x86_64
+  ./FormFactor-Linux.x86_64
+  ```
+- **All releases:** [FormFactor - Latest Playable Build](https://github.com/1freetech/formfactor/releases/tag/latest)
 
-Every push to `main` now builds Windows and Linux packages, runs the implemented CTest suite on both platforms, and refreshes the `latest` release only after both builds pass.
+These links never change. Every push to `main` validates the game, exports a fresh single-file build for each platform, launch-tests both, and only then replaces the files behind these links.
 
 formfactor is an open-source, physics-grounded PCB construction game and engineering simulator. The long-term goal is an interactive board builder whose designs are accepted only when engineering solvers and manufacturing checks support them.
 
@@ -124,8 +129,11 @@ A sequential result is not a trusted root update. FormFactor still requires old-
 
 ## Download the latest playable build
 
-- **Windows:** [FormFactor-Windows-x64.zip](https://github.com/1freetech/formfactor/releases/download/latest/FormFactor-Windows-x64.zip)
-- **Linux:** [FormFactor-Linux-x64.tar.gz](https://github.com/1freetech/formfactor/releases/download/latest/FormFactor-Linux-x64.tar.gz)
-- **Release page:** [Latest playable release](https://github.com/1freetech/formfactor/releases/tag/latest)
+See [Play FormFactor](#play-formfactor) at the top: one `.exe` for Windows, one executable for Linux.
 
-These links stay the same while GitHub replaces the files with the newest tested build from `main`.
+To build the same single-file games yourself, install Godot 4.7.2 and its export templates, then run:
+
+```bash
+godot --headless --path godot --export-release "Windows" ../dist/FormFactor.exe
+godot --headless --path godot --export-release "Linux" ../dist/FormFactor.x86_64
+```
