@@ -24,7 +24,7 @@ const COL_SEL := Color("38e1ff")
 const COL_DRC := Color("ff3b3b")
 
 var doc
-var tool := "select"           # select | place | trace | via
+var tool := "select"           # select | place | connect | trace | via
 var place_fp := "R_0805_2012Metric"
 var place_rot := 0
 var layer := "F"
@@ -39,6 +39,7 @@ var drc_markers: Array = []
 var show_ratsnest := true
 
 var _route: Array[Vector2] = []
+var _connect_from := {}        # {ref, pad, at} while the Connect tool is mid-wire
 var _hover := Vector2.ZERO
 var _drag_offset := Vector2.ZERO
 var _dragging := false
@@ -126,6 +127,38 @@ func hit_test(mm: Vector2) -> Dictionary:
 				return {"type": "trace", "index": i}
 	return {}
 
+## The pad under the cursor: {ref, pad, at} or {}.
+func pad_at(mm: Vector2) -> Dictionary:
+	var probe := {"kind": "capsule", "a": mm, "b": mm, "r": 0.0}
+	var reach := maxf(0.25, 4.0 / zoom)
+	var best := reach
+	var hit := {}
+	for c in doc.components:
+		for pad in doc.component_pads(c):
+			var gap: float = Doc.shape_gap(Doc.pad_shape(pad), probe)
+			if gap < best:
+				best = gap
+				hit = {"ref": c["ref"], "pad": pad["name"], "at": pad["at"]}
+	return hit
+
+func _connect_click(mm: Vector2) -> void:
+	var hit := pad_at(mm)
+	if hit.is_empty():
+		_connect_from = {}
+		status.emit("Connect: click a pad to start a connection.")
+		queue_redraw()
+		return
+	if _connect_from.is_empty() or (_connect_from["ref"] == hit["ref"] and _connect_from["pad"] == hit["pad"]):
+		_connect_from = hit
+		status.emit("Connect: now click the pad to join %s.%s to. (Esc or click empty board to stop.)" % [hit["ref"], hit["pad"]])
+		queue_redraw()
+		return
+	about_to_change.emit()
+	var net: String = doc.connect_pads(_connect_from["ref"], _connect_from["pad"], hit["ref"], hit["pad"])
+	status.emit("Connected %s.%s to %s.%s (net %s). Keep clicking pads to add more to this net, or press Auto-route." % [_connect_from["ref"], _connect_from["pad"], hit["ref"], hit["pad"], net])
+	_connect_from = hit
+	_emit_changed()
+
 func select(sel: Dictionary) -> void:
 	selection = sel
 	selection_changed.emit()
@@ -156,12 +189,14 @@ func rotate_selection() -> void:
 
 func set_tool(t: String) -> void:
 	cancel_route()
+	_connect_from = {}
 	tool = t
 	status.emit(_tool_hint())
 	queue_redraw()
 
 func _tool_hint() -> String:
 	match tool:
+		"connect": return "Connect: click one pad, then another, to wire them together. Keep clicking pads to chain more onto the same net."
 		"place": return "Place: click the board to drop %s. R rotates, Esc returns to Select." % Footprints.get_def(place_fp).get("name", place_fp)
 		"trace": return "Route: click to start at a pad, click to add corners, click a pad or double-click to finish. V adds a via and switches layer. Shift = free angle."
 		"via": return "Via: click to place a via (%.2f mm pad, %.2f mm drill)." % [via_size, via_drill]
@@ -262,8 +297,9 @@ func _gui_input(event: InputEvent) -> void:
 				_pan_moved = false
 			else:
 				_panning = false
-				if event.button_index == MOUSE_BUTTON_RIGHT and not _pan_moved and tool == "trace":
+				if event.button_index == MOUSE_BUTTON_RIGHT and not _pan_moved:
 					cancel_route()
+					_connect_from = {}
 			accept_event()
 			return
 		if event.button_index != MOUSE_BUTTON_LEFT:
@@ -288,6 +324,8 @@ func _gui_input(event: InputEvent) -> void:
 				var c: Dictionary = doc.add_component(place_fp, snap(mm), place_rot)
 				_emit_changed()
 				status.emit("Placed %s" % c.get("ref", ""))
+			"connect":
+				_connect_click(mm)
 			"trace":
 				if event.double_click:
 					cancel_route()
@@ -307,8 +345,9 @@ func _gui_input(event: InputEvent) -> void:
 			KEY_DELETE, KEY_BACKSPACE:
 				delete_selection()
 			KEY_ESCAPE:
-				if not _route.is_empty():
+				if not _route.is_empty() or not _connect_from.is_empty():
 					cancel_route()
+					_connect_from = {}
 				else:
 					set_tool("select")
 			KEY_ENTER, KEY_KP_ENTER:
@@ -320,6 +359,8 @@ func _gui_input(event: InputEvent) -> void:
 					set_tool("via")
 			KEY_T:
 				set_tool("trace")
+			KEY_C:
+				set_tool("connect")
 			KEY_S:
 				set_tool("select")
 			KEY_L:
@@ -462,6 +503,13 @@ func _draw_tool_preview() -> void:
 			if not _route.is_empty():
 				_draw_capsule(_route[-1], target, trace_width * 0.5, Color(_layer_color(layer, false), 0.6))
 			draw_arc(to_screen(target), 5.0, 0, TAU, 16, COL_SEL, 1.5)
+		"connect":
+			var hover := pad_at(_hover)
+			if not hover.is_empty():
+				draw_arc(to_screen(hover["at"]), maxf(6.0, 0.9 * zoom), 0, TAU, 24, COL_SEL, 2.0)
+			if not _connect_from.is_empty():
+				var end: Vector2 = hover["at"] if not hover.is_empty() else _hover
+				draw_dashed_line(to_screen(_connect_from["at"]), to_screen(end), COL_SEL, 2.0, 8.0)
 		"via":
 			var at := snap_connect(_hover)
 			draw_arc(to_screen(at), via_size * 0.5 * zoom, 0, TAU, 24, COL_SEL, 1.5)

@@ -10,17 +10,17 @@
 - **Linux:** [FormFactor for Linux (tar.gz)](https://github.com/1freetech/formfactor/releases/download/latest/FormFactor-Linux-x64.tar.gz). Extract it, then run `./PLAY_FORMFACTOR.sh`.
 - **All builds:** [latest release page](https://github.com/1freetech/formfactor/releases/tag/latest)
 
-## What it does
+## Five steps, no PCB experience needed
 
-| Step | How |
-| --- | --- |
-| Board | Set the outline size in the toolbar (mm). |
-| Place | Pick a footprint from the library (0603/0805/1206 passives, LEDs, SOT-23, SOIC-8, DIP-8, headers, TO-220, radial caps, screw terminals, M3 holes) and click the board. **R** rotates. |
-| Nets | Select a part and type a net name (GND, VCC, ...) beside each pad. White ratsnest lines show connections still to route. |
-| Route | **T**, then click pad to pad. Traces snap to pads, 45/90 degrees by default (hold Shift for free angle). **V** drops a via and switches layer; **L** swaps F.Cu/B.Cu. |
-| Check | **Run DRC**: clearance, trace width, drill and annular ring, board-edge distance, shorts between nets, overlapping courtyards and unrouted nets. Click an issue to jump to it. |
-| Manufacture | **Export Fab Files** writes Gerber RS-274X (X2) top/bottom copper, solder mask, paste, silkscreen and outline, an Excellon drill file, a BOM CSV and a pick-and-place CSV, plus one `-fabrication.zip` to upload to a board house. |
-| Files | `.ffpcb` (readable JSON). Ctrl+S / Ctrl+O / Ctrl+N, Ctrl+Z / Ctrl+Y undo and redo, mouse wheel zoom, right- or middle-drag pan, **F** fit. |
+The buttons across the top walk you through a whole board:
+
+1. **Place parts**: pick one in the library (resistors, capacitors, LEDs, SOT-23, SOIC-8, DIP-8, headers, TO-220, screw terminals, mounting holes) and click the board. **R** rotates.
+2. **Connect pads**: click a pad, then the pad it should be wired to. No net names to type and no schematic to draw first. Keep clicking to chain more pads onto the same connection.
+3. **Auto-route**: one click turns every connection into real copper on two layers, with vias where needed, keeping clearance by construction.
+4. **Check**: the design-rule check covers clearance, trace width, drills, board edge, shorts, overlapping parts and anything left unconnected. Click an issue to jump to it.
+5. **Export for ordering**: one zip with Gerber RS-274X (X2) copper, mask, paste, silkscreen and outline layers, an Excellon drill file, a BOM and a pick-and-place file. Upload it to any PCB maker.
+
+Power users still get manual routing (**T**, **V** for a via, **L** to swap layers, Shift for any angle), per-pad net names, trace width and grid controls. You also get `.ffpcb` files (readable JSON), Ctrl+Z/Ctrl+Y undo and redo, mouse-wheel zoom, right-drag pan and **F** to fit.
 
 The example LED board that opens on first launch passes DRC and exports cleanly; CI checks every exported file, and the Gerbers were also verified to parse in gerbonara and render in gerbv.
 
@@ -30,7 +30,7 @@ Install [Godot 4.7.2](https://godotengine.org/download) and open `godot/project.
 
 ### Scope today
 
-Two copper layers, straight traces, rectangular boards and 90-degree rotations. Schematic capture, copper pours, curved outlines and footprint editing are the next steps. The earlier 3D build-lab prototype is still in the repository (`godot/scenes/main.tscn`) and in the engineering-core notes below.
+Two copper layers, straight traces, rectangular boards and 90-degree rotations. Schematic capture, copper pours (ground planes), curved outlines and footprint editing are the next steps. The earlier 3D build-lab prototype is still in the repository (`godot/scenes/main.tscn`) and in the engineering-core notes below.
 
 ---
 

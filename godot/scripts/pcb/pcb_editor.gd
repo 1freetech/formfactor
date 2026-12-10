@@ -7,6 +7,7 @@ const Doc = preload("res://scripts/pcb/pcb_document.gd")
 const Footprints = preload("res://scripts/pcb/pcb_footprints.gd")
 const FabExport = preload("res://scripts/pcb/pcb_fab_export.gd")
 const Canvas = preload("res://scripts/pcb/pcb_canvas.gd")
+const AutoRoute = preload("res://scripts/pcb/pcb_autoroute.gd")
 
 const APP_NAME := "FormFactor PCB"
 const MAX_UNDO := 200
@@ -88,6 +89,23 @@ func _build_ui() -> void:
 	var root := VBoxContainer.new()
 	bg.add_child(root)
 
+	# --- the five-step path: everything a first board needs ---------------
+	var steps := HBoxContainer.new()
+	steps.add_theme_constant_override("separation", 8)
+	root.add_child(steps)
+	var step_defs := [
+		["1  Place parts", "Pick a part in the library on the left, then click the board", func(): set_tool("place")],
+		["2  Connect pads", "Click a pad, then the pad it should be wired to. No net names to type (C)", func(): set_tool("connect")],
+		["3  Auto-route", "Draw all the copper traces for you", autoroute],
+		["4  Check", "Run the design-rule check", run_drc],
+		["5  Export for ordering", "Gerbers + drill + BOM + pick-and-place in one zip for any board house", func(): _export_dialog.popup_centered_ratio(0.6)],
+	]
+	for d in step_defs:
+		var b := _button(steps, d[0], d[1], d[2])
+		b.custom_minimum_size = Vector2(0, 38)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 16)
+
 	# --- toolbar -----------------------------------------------------------
 	var bar := HFlowContainer.new()
 	bar.add_theme_constant_override("h_separation", 6)
@@ -98,7 +116,7 @@ func _build_ui() -> void:
 	_button(bar, "Save As", "Save under a new name (Ctrl+Shift+S)", func(): _save_dialog.popup_centered_ratio(0.6))
 	_button(bar, "Export Fab Files", "Gerbers, drill, BOM and pick-and-place in a zip ready to upload to a board house (Ctrl+E)", func(): _export_dialog.popup_centered_ratio(0.6))
 	bar.add_child(VSeparator.new())
-	for t in [["select", "Select", "Select / move (S)"], ["place", "Place", "Place the footprint chosen in the library"], ["trace", "Route", "Route copper traces (T)"], ["via", "Via", "Place vias (V)"]]:
+	for t in [["select", "Select", "Select / move (S)"], ["place", "Place", "Place the footprint chosen in the library"], ["connect", "Connect", "Click pad to pad to wire them (C)"], ["trace", "Route", "Draw copper traces by hand (T)"], ["via", "Via", "Place vias (V)"]]:
 		_tool_buttons[t[0]] = _button(bar, t[1], t[2], set_tool.bind(t[0]), true)
 	bar.add_child(VSeparator.new())
 	_label(bar, "Layer")
@@ -132,6 +150,8 @@ func _build_ui() -> void:
 	_button(bar, "Redo", "Redo (Ctrl+Y)", redo)
 	_button(bar, "Fit", "Fit the board in view (F)", func(): canvas.fit_board())
 	_button(bar, "Run DRC", "Check the design rules", run_drc)
+	_button(bar, "Auto-route", "Draw every missing connection automatically", autoroute)
+	_button(bar, "Unroute all", "Remove every trace and via (parts and connections stay)", unroute_all)
 
 	# --- body: library | canvas | inspector + DRC --------------------------
 	var body := HSplitContainer.new()
@@ -162,7 +182,7 @@ func _build_ui() -> void:
 	canvas.about_to_change.connect(_snapshot)
 	canvas.changed.connect(_on_changed)
 	canvas.selection_changed.connect(_refresh_inspector)
-	canvas.status.connect(func(s): _status.text = s)
+	canvas.status.connect(func(s): _status.text = s; _refresh_tools())
 	mid.add_child(canvas)
 
 	var right := VBoxContainer.new()
@@ -234,7 +254,7 @@ func _refresh_inspector() -> void:
 	_clear(_inspector)
 	var sel: Dictionary = canvas.selection
 	if sel.is_empty():
-		_label(_inspector, "Nothing selected.\n\nPick a footprint from the library and click\nthe board to place it. Select a part to set\nits reference, value and pad nets, then use\nRoute (T) to draw copper between pads.\n\nThe dotted white lines (ratsnest) show\nconnections that still need a trace.").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_label(_inspector, "Nothing selected.\n\nFollow the numbered steps across the top:\n1. Place parts from the library.\n2. Connect: click a pad, then the pad it\n   joins. Thin white lines appear.\n3. Auto-route turns the white lines into\n   copper.\n4. Check, then 5. Export the zip and\n   upload it to any PCB maker.\n\nSelect a part to rename it or its nets.").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_label(_inspector, "\n%d parts, %d traces, %d vias" % [doc.components.size(), doc.traces.size(), doc.vias.size()])
 		return
 	match String(sel["type"]):
@@ -409,6 +429,27 @@ func export_fab(folder: String) -> String:
 			OS.shell_show_in_file_manager(zip)
 	return zip
 
+func autoroute() -> Dictionary:
+	if doc.ratsnest().is_empty():
+		_status.text = "Nothing to route: every connection already has copper. Use Connect (step 2) to wire pads together first." if doc.traces.is_empty() else "Everything is already routed."
+		return {"routed": 0, "failed": 0, "failed_nets": []}
+	_snapshot()
+	var result: Dictionary = AutoRoute.new(doc, maxf(canvas.trace_width, doc.rules["min_width"]), canvas.via_size, canvas.via_drill).route_all()
+	_on_changed()
+	if result["failed"] == 0:
+		_status.text = "Auto-route finished: %d connection(s) routed. Next: 4 Check." % result["routed"]
+	else:
+		_status.text = "Auto-route: %d routed, %d could not fit (%s). Move parts apart or use a thinner width, then try again." % [result["routed"], result["failed"], ", ".join(result["failed_nets"])]
+	return result
+
+func unroute_all() -> void:
+	if doc.traces.is_empty() and doc.vias.is_empty():
+		return
+	_snapshot()
+	doc.clear_routing()
+	_on_changed()
+	_status.text = "Removed all traces and vias. Connections are kept as ratsnest lines; press Auto-route to redo them."
+
 func run_drc() -> Array:
 	last_issues = doc.run_drc()
 	canvas.drc_markers = last_issues
@@ -416,6 +457,7 @@ func run_drc() -> Array:
 	for issue in last_issues:
 		_drc_list.add_item("[%s] %s" % [issue["type"], issue["message"]])
 	_drc_summary.text = "Design rule check: %s" % ("passed - ready to export" if last_issues.is_empty() else "%d issue(s)" % last_issues.size())
+	_status.text = "Check passed. Next: 5 Export for ordering." if last_issues.is_empty() else "Check found %d issue(s); click one in the list to jump to it." % last_issues.size()
 	canvas.queue_redraw()
 	return last_issues
 

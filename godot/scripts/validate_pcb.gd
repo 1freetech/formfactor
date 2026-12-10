@@ -18,6 +18,8 @@ func check(ok: bool, what: String) -> void:
 		print("  FAIL ", what)
 
 func _initialize() -> void:
+	# A script error inside an await chain would otherwise leave Godot idling.
+	create_timer(240.0).timeout.connect(func(): print("RESULT: FAIL (timed out)"); quit(2))
 	_run.call_deferred()
 
 func _run() -> void:
@@ -69,6 +71,52 @@ func _run() -> void:
 	bad.set_pad_net("D1", "2", "")
 	bad.set_pad_net("D1", "1", "LED_K")
 	check(_has(bad.run_drc(), "unrouted") or _has(bad.run_drc(), "short"), "DRC notices a net change")
+
+	# The easy path: connect by clicking pads, then auto-route.
+	editor.unroute_all()
+	check(editor.doc.traces.is_empty() and editor.doc.ratsnest().size() == 5, "unroute leaves 5 ratsnest connections")
+	var t0 := Time.get_ticks_msec()
+	var res: Dictionary = editor.autoroute()
+	print("     autoroute example: ", res, " in ", Time.get_ticks_msec() - t0, " ms")
+	check(res["failed"] == 0 and editor.doc.ratsnest().is_empty(), "auto-route completes the example board")
+	var ar_issues: Array = editor.run_drc()
+	for i in ar_issues:
+		print("     drc: ", i["message"])
+	check(ar_issues.is_empty(), "auto-routed example passes DRC")
+	editor.undo()
+	check(editor.doc.traces.is_empty(), "undo reverts the auto-route")
+	editor.load_example()
+
+	editor.new_document()
+	var d = editor.doc
+	d.board_size = Vector2(40, 30)
+	d.add_component("SOIC-8_3.9x4.9mm_P1.27mm", Vector2(20, 15))
+	d.add_component("PinHeader_1x04_P2.54mm", Vector2(5, 15))
+	d.add_component("C_0805_2012Metric", Vector2(20, 7))
+	d.add_component("R_0805_2012Metric", Vector2(31, 12))
+	d.add_component("R_0805_2012Metric", Vector2(31, 18))
+	d.add_component("LED_0805_2012Metric", Vector2(31, 24))
+	var joins := [["J1", "1", "U1", "8"], ["U1", "8", "C1", "1"], ["J1", "2", "U1", "4"], ["U1", "4", "C1", "2"],
+		["J1", "3", "U1", "2"], ["J1", "4", "U1", "3"], ["U1", "5", "R1", "1"], ["R1", "2", "U1", "8"],
+		["U1", "6", "R2", "1"], ["R2", "2", "D1", "1"], ["D1", "2", "J1", "2"]]
+	for jn in joins:
+		d.connect_pads(jn[0], jn[1], jn[2], jn[3])
+	check(d.pad_net("C1", "2") == d.pad_net("D1", "2") and d.pad_net("J1", "1") != d.pad_net("J1", "2"), "connect tool builds nets without typing")
+	d.set_pad_net("J1", "2", "GND")
+	d.connect_pads("J1", "2", "U1", "4")
+	check(d.pad_net("D1", "2") == "GND", "named net wins when nets merge")
+	editor._on_changed()
+	t0 = Time.get_ticks_msec()
+	res = editor.autoroute()
+	print("     autoroute SOIC board: ", res, " in ", Time.get_ticks_msec() - t0, " ms")
+	check(res["failed"] == 0 and d.ratsnest().is_empty(), "auto-route completes an SOIC-8 board")
+	ar_issues = editor.run_drc()
+	for i in ar_issues:
+		print("     drc: ", i["message"])
+	check(ar_issues.is_empty(), "auto-routed SOIC board passes DRC")
+	d.save(out.path_join("autorouted.ffpcb"))
+	FabExport.new(d).export_to(out.path_join("autorouted"), "autorouted")
+	editor.load_example()
 
 	# Save / open round trip.
 	var path := out.path_join("example.ffpcb")

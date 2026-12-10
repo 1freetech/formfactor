@@ -55,6 +55,49 @@ func set_pad_net(ref: String, pad: String, net: String) -> void:
 			else:
 				c["nets"][pad] = net.strip_edges().to_upper()
 
+func pad_net(ref: String, pad: String) -> String:
+	for c in components:
+		if c["ref"] == ref:
+			return String(c["nets"].get(pad, ""))
+	return ""
+
+func next_net_name() -> String:
+	var used := {}
+	for c in components:
+		for n in c["nets"].values():
+			used[n] = true
+	var i := 1
+	while used.has("NET%d" % i):
+		i += 1
+	return "NET%d" % i
+
+## Joins two pads into one net without the user typing a name. Existing names
+## win over generated NETx names; joining two named nets merges them.
+func connect_pads(ref_a: String, pad_a: String, ref_b: String, pad_b: String) -> String:
+	var na := pad_net(ref_a, pad_a)
+	var nb := pad_net(ref_b, pad_b)
+	var net := na
+	if na == "" and nb == "":
+		net = next_net_name()
+	elif na == "":
+		net = nb
+	elif nb != "" and nb != na:
+		var keep := nb if na.begins_with("NET") and not nb.begins_with("NET") else na
+		var drop := na if keep == nb else nb
+		for c in components:
+			for k in c["nets"].keys():
+				if c["nets"][k] == drop:
+					c["nets"][k] = keep
+		net = keep
+	set_pad_net(ref_a, pad_a, net)
+	set_pad_net(ref_b, pad_b, net)
+	return net
+
+## Removes every trace and via (the parts and their nets stay).
+func clear_routing() -> void:
+	traces.clear()
+	vias.clear()
+
 func component_pads(c: Dictionary) -> Array:
 	return Footprints.world_pads(Footprints.get_def(c["fp"]), c["pos"], int(c["rot"]))
 
