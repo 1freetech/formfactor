@@ -43,7 +43,7 @@ jobs:
           set -euo pipefail
           GODOT=godot-engine/Godot_v4.7.2-stable_linux.x86_64
           "$GODOT" --headless --path godot --editor --quit-after 1
-          for script in validate_3d.gd validate_gameplay.gd validate_cad.gd validate_gameplay_1121.gd validate_gameplay_1127.gd validate_gameplay_1128.gd validate_gameplay_1129.gd validate_gameplay_1130.gd validate_gameplay_1131.gd validate_gameplay_1132.gd validate_gameplay_1134.gd validate_gameplay_1135.gd; do
+          for script in validate_3d.gd validate_gameplay.gd validate_cad.gd validate_gameplay_1121.gd validate_gameplay_1127.gd validate_gameplay_1128.gd validate_gameplay_1129.gd validate_gameplay_1130.gd validate_gameplay_1131.gd validate_gameplay_1132.gd validate_gameplay_1134.gd validate_gameplay_1135.gd validate_pcb.gd; do
             "$GODOT" --headless --path godot --script "res://scripts/$script"
           done
 
@@ -68,21 +68,17 @@ jobs:
           exec ./FormFactor --path .
           SH
           cat > package-linux/README.txt <<TXT
-          FormFactor ${VERSION} - PCB Training + Build Lab
+          FormFactor ${VERSION} - PCB design (CAD) you can download and run
 
-          PLAY
-          1. Extract the archive and run ./PLAY_FORMFACTOR.sh.
-          2. Pick a symbol from the icon catalog and click the 3D PCB to place it. The 2D schematic at the side is a mirror only.
-          3. Drag a placed component to move it. Drag empty board/workbench space to rotate the camera.
-          4. Click a placed component and use Q/E or the on-screen buttons to rotate the component.
-          5. Use the wire icon to connect parts and the waveform icon to check connectivity only. Electrical results remain UNKNOWN.
-          6. Hover a placed component to see the smart-target marker and context information.
-          7. Press F to smoothly focus the active or hovered component. Press B to return to the full PCB board view.
-          8. Press Ctrl+Z to undo board edits and Ctrl+Y to redo them.
-          9. Press Delete to remove the hovered part. Escape cancels placement.
-          10. Click the question-mark icon for Help and the magnifier for component details.
-
-          Engineering truth remains authoritative: visual presentation never proves electrical, thermal, timing, package, stackup, clearance, safety, or manufacturability results.
+          START
+          1. Extract the archive and run ./PLAY_FORMFACTOR.sh. No installer, compiler or account needed.
+          2. An example LED board opens. Press New to start your own board and set its size in the toolbar.
+          3. Click a footprint in the library, then click the board to place it. R rotates, Esc returns to Select.
+          4. Select a part and type net names (GND, VCC, ...) next to its pads. White ratsnest lines show what still needs copper.
+          5. Route (T): click a pad, click corners, click the destination pad. V drops a via and switches layer, L swaps layers.
+          6. Run DRC to check clearance, widths, drills, edge distance, shorts, overlaps and unrouted nets.
+          7. Export Fab Files writes Gerber RS-274X layers, an Excellon drill file, a BOM and a pick-and-place file plus one zip to upload to a board house.
+          8. Ctrl+S saves a .ffpcb file, Ctrl+Z / Ctrl+Y undo and redo. Mouse wheel zooms, right- or middle-drag pans, F fits the board.
           TXT
           chmod +x package-linux/FormFactor package-linux/PLAY_FORMFACTOR.sh
 
@@ -91,12 +87,14 @@ jobs:
           # while all source validators passed. Import + packaged-tree validators test
           # package integrity without conflating it with CI display/session behavior.
           package-linux/FormFactor --headless --path package-linux --editor --quit-after 1
-          for script in validate_3d.gd validate_gameplay.gd validate_cad.gd validate_gameplay_1129.gd validate_gameplay_1130.gd validate_gameplay_1131.gd validate_gameplay_1132.gd validate_gameplay_1134.gd validate_gameplay_1135.gd; do
+          for script in validate_3d.gd validate_gameplay.gd validate_cad.gd validate_gameplay_1129.gd validate_gameplay_1130.gd validate_gameplay_1131.gd validate_gameplay_1132.gd validate_gameplay_1134.gd validate_gameplay_1135.gd validate_pcb.gd; do
             package-linux/FormFactor --headless --path package-linux --script "res://scripts/$script"
           done
 
           tar -czf "FormFactor-${VERSION}-Linux-x64.tar.gz" -C package-linux .
           test -s "FormFactor-${VERSION}-Linux-x64.tar.gz"
+          # Stable name so the README download link never goes stale.
+          cp "FormFactor-${VERSION}-Linux-x64.tar.gz" FormFactor-Linux-x64.tar.gz
 
       - name: Upload Linux playable
         uses: actions/upload-artifact@v4
@@ -130,7 +128,7 @@ jobs:
           $godot = '.\godot-engine\Godot_v4.7.2-stable_win64_console.exe'
           & $godot --headless --path godot --editor --quit-after 1
           if ($LASTEXITCODE -ne 0) { throw "Godot editor scan failed with code $LASTEXITCODE" }
-          $scripts = @('validate_3d.gd','validate_gameplay.gd','validate_cad.gd','validate_gameplay_1121.gd','validate_gameplay_1127.gd','validate_gameplay_1128.gd','validate_gameplay_1129.gd','validate_gameplay_1130.gd','validate_gameplay_1131.gd','validate_gameplay_1132.gd','validate_gameplay_1134.gd','validate_gameplay_1135.gd')
+          $scripts = @('validate_3d.gd','validate_gameplay.gd','validate_cad.gd','validate_gameplay_1121.gd','validate_gameplay_1127.gd','validate_gameplay_1128.gd','validate_gameplay_1129.gd','validate_gameplay_1130.gd','validate_gameplay_1131.gd','validate_gameplay_1132.gd','validate_gameplay_1134.gd','validate_gameplay_1135.gd','validate_pcb.gd')
           foreach ($script in $scripts) {
             & $godot --headless --path godot --script "res://scripts/$script"
             if ($LASTEXITCODE -ne 0) { throw "$script failed with code $LASTEXITCODE" }
@@ -153,7 +151,7 @@ jobs:
           cd /d "%~dp0"
           "FormFactor.exe" --path "%~dp0"
           '@ | Set-Content -Encoding ASCII package-windows\PLAY_FORMFACTOR.bat
-          "FormFactor $version - PCB Training + Build Lab`r`n`r`nThe 3D PCB is primary; the 2D schematic is a mirror/context view. Engineering truth remains authoritative." | Set-Content -Encoding UTF8 package-windows\README.txt
+          "FormFactor $version - PCB design (CAD) you can download and run`r`n`r`nDouble-click PLAY_FORMFACTOR.bat. Place footprints, name pad nets, route traces, run DRC, then Export Fab Files for Gerbers, drill, BOM and pick-and-place in one zip." | Set-Content -Encoding UTF8 package-windows\README.txt
           $exePath = (Resolve-Path package-windows\FormFactor.exe).Path
           $projectPath = (Resolve-Path package-windows).Path
           $process = Start-Process -FilePath $exePath -ArgumentList @('--headless','--path',$projectPath,'--quit-after','3') -Wait -PassThru
@@ -161,6 +159,7 @@ jobs:
           $archive = Join-Path (Resolve-Path dist-windows) "FormFactor-$version-Windows-x64.zip"
           Compress-Archive -Path package-windows\* -DestinationPath $archive -Force
           if ((Get-Item $archive).Length -le 0) { throw "Windows archive is empty" }
+          Copy-Item $archive (Join-Path (Resolve-Path dist-windows) "FormFactor-Windows-x64.zip")
 
       - name: Upload Windows playable
         uses: actions/upload-artifact@v4
@@ -203,16 +202,16 @@ jobs:
           set -euo pipefail
           VERSION="$(tr -d '\r\n' < VERSION)"
           TAG="v${VERSION}"
-          NOTES=$'- FormFactor '"${VERSION}"$': cross-platform playable packaging repaired and verified from the copied package tree.\n- Current 3D/CAD/gameplay/inspection regressions run on Linux and Windows; the physical 3D PCB remains primary and the 2D schematic remains mirror/context only.\n- Engineering-truth boundary preserved: presentation cannot invent electrical, thermal, timing, package, stackup, safety, or manufacturing evidence.\n- Windows and Linux downloads below are published only after both package jobs pass.'
+          NOTES=$'- FormFactor '"${VERSION}"$': a downloadable PCB layout CAD. Extract and run, no installer.\n- Footprint library, place/move/rotate, two-layer routing with vias, pad nets, ratsnest, design-rule check, undo/redo and .ffpcb files.\n- Export Fab Files: Gerber RS-274X (X2) copper, mask, paste, silkscreen and outline, Excellon drill, BOM and pick-and-place CSV in one zip.\n- Windows and Linux downloads below are published only after both package jobs pass.'
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/* docs/formfactor-0.135-gameplay.jpg --clobber
+            gh release upload "$TAG" dist/* docs/formfactor-pcb-2.0.png --clobber
             gh release edit "$TAG" --title "FormFactor ${VERSION}" --notes "$NOTES" --latest
           else
-            gh release create "$TAG" dist/* docs/formfactor-0.135-gameplay.jpg --title "FormFactor ${VERSION}" --notes "$NOTES" --latest
+            gh release create "$TAG" dist/* docs/formfactor-pcb-2.0.png --title "FormFactor ${VERSION}" --notes "$NOTES" --latest
           fi
           if gh release view latest >/dev/null 2>&1; then
-            gh release upload latest dist/* docs/formfactor-0.135-gameplay.jpg --clobber
-            gh release edit latest --title "FormFactor ${VERSION} - Latest Playable" --notes "$NOTES"
+            gh release upload latest dist/* docs/formfactor-pcb-2.0.png --clobber
+            gh release edit latest --title "FormFactor ${VERSION} - Latest" --notes "$NOTES"
           else
-            gh release create latest dist/* docs/formfactor-0.135-gameplay.jpg --title "FormFactor ${VERSION} - Latest Playable" --notes "$NOTES"
+            gh release create latest dist/* docs/formfactor-pcb-2.0.png --title "FormFactor ${VERSION} - Latest" --notes "$NOTES"
           fi

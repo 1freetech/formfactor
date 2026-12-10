@@ -51,6 +51,7 @@ jobs:
           "$GODOT" --headless --path godot --script res://scripts/validate_gameplay_1132.gd
           "$GODOT" --headless --path godot --script res://scripts/validate_gameplay_1134.gd
           "$GODOT" --headless --path godot --script res://scripts/validate_gameplay_1135.gd
+          "$GODOT" --headless --path godot --script res://scripts/validate_pcb.gd
       - name: Capture live wordless board evidence
         run: |
           mkdir -p runtime-proof
