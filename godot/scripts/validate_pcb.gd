@@ -6,6 +6,8 @@ extends SceneTree
 const Doc = preload("res://scripts/pcb/pcb_document.gd")
 const FabExport = preload("res://scripts/pcb/pcb_fab_export.gd")
 const Footprints = preload("res://scripts/pcb/pcb_footprints.gd")
+const Rules = preload("res://scripts/pcb/pcb_rules.gd")
+const Lex = preload("res://scripts/pcb/pcb_lexicon.gd")
 
 var failures := 0
 
@@ -118,6 +120,44 @@ func _run() -> void:
 	FabExport.new(d).export_to(out.path_join("autorouted"), "autorouted")
 	editor.load_example()
 
+	# Engineering helpers: IPC-2221 capacity, presets, net classes, lexicon.
+	var amps := Rules.trace_amps(0.25)
+	check(amps > 0.8 and amps < 0.95, "IPC-2221: 0.25 mm 1 oz outer trace carries %.2f A" % amps)
+	check(absf(Rules.trace_amps(Rules.width_for_amps(2.0)) - 2.0) < 0.001, "width_for_amps inverts trace_amps")
+	check(Rules.trace_amps(0.25, 1.0, 10.0, false) < amps * 0.55, "inner layers carry about half")
+	check(Rules.is_power_net("GND") and Rules.is_power_net("+5V") and not Rules.is_power_net("LED_A"), "power net names recognised")
+	var pd = Doc.new()
+	check(pd.apply_preset("Fine (5 mil / 0.127 mm)") and absf(pd.rules["clearance"] - 0.127) < 1e-6, "rule preset applies")
+	check(not pd.apply_preset("nonsense"), "unknown preset rejected")
+	pd.from_dict(JSON.parse_string(JSON.stringify(pd.to_dict())))
+	check(pd.preset == "Fine (5 mil / 0.127 mm)", "preset survives save/load")
+	var st: Dictionary = editor.doc.stats()
+	check(st["parts"] == 8 and st["nets"] == 3 and st["unrouted"] == 0, "board stats: %s" % str(st))
+	check(Lex.search("annular").size() >= 1 and Lex.search("annular")[0]["id"] == "annular_ring", "lexicon search finds annular ring")
+	check(Lex.search("zzzz-nothing").is_empty(), "lexicon search can come up empty")
+	var broken_links := 0
+	for e in Lex.ENTRIES:
+		for sid in e["see"]:
+			if Lex.by_id(sid).is_empty():
+				broken_links += 1
+				print("     broken see-also: ", e["id"], " -> ", sid)
+	check(broken_links == 0, "every lexicon cross-reference resolves (%d entries)" % Lex.ENTRIES.size())
+	for kind in Lex.ISSUE_TERMS:
+		check(not Lex.for_issue(kind).is_empty(), "DRC issue '%s' links to a lexicon entry" % kind)
+	editor.open_lexicon("via")
+	check(editor._lexicon.current_id == "via" and editor._tabs.current_tab == 1, "editor opens the Lexicon tab at a term")
+	# Power nets route wider than signals.
+	editor.unroute_all()
+	editor.autoroute()
+	var gnd_w := 0.0
+	var sig_w := 99.0
+	for t in editor.doc.traces:
+		sig_w = minf(sig_w, float(t["width"]))
+		gnd_w = maxf(gnd_w, float(t["width"]))
+	check(gnd_w >= 0.4 - 1e-6 and sig_w <= 0.26, "auto-route widens power nets (%.2f) but keeps signals (%.2f)" % [gnd_w, sig_w])
+	check(editor.run_drc().is_empty(), "power-width routing still passes DRC")
+	editor.load_example()
+
 	# Save / open round trip.
 	var path := out.path_join("example.ffpcb")
 	check(editor.save_path(path), "save .ffpcb")
@@ -160,6 +200,11 @@ func _run() -> void:
 			await process_frame
 		root.get_texture().get_image().save_png(shot)
 		print("  screenshot ", shot)
+		editor.canvas.select({"type": "trace", "index": 0})
+		editor.open_lexicon("annular_ring")
+		for _i in 6:
+			await process_frame
+		root.get_texture().get_image().save_png(shot.replace(".png", "-lexicon.png"))
 
 	print("RESULT: %s (%d failure(s))" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures else 0)

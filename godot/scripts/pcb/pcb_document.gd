@@ -4,6 +4,7 @@ extends RefCounted
 ## All coordinates are millimetres in board space (origin top-left, Y down).
 
 const Footprints = preload("res://scripts/pcb/pcb_footprints.gd")
+const Rules = preload("res://scripts/pcb/pcb_rules.gd")
 
 const FILE_FORMAT := "formfactor-pcb"
 const FILE_VERSION := 1
@@ -17,6 +18,42 @@ var rules := {
 	"clearance": 0.2, "min_width": 0.15, "min_drill": 0.3,
 	"min_annular": 0.13, "edge_clearance": 0.3,
 }
+
+var preset := Rules.DEFAULT_PRESET
+
+func apply_preset(name: String) -> bool:
+	if not Rules.PRESETS.has(name):
+		return false
+	for k in Rules.PRESETS[name]:
+		rules[k] = Rules.PRESETS[name][k]
+	preset = name
+	return true
+
+## Width Auto-route should use for a net: power nets run wider.
+func net_trace_width(net: String, default_width: float) -> float:
+	return maxf(Rules.net_width(net, default_width), float(rules["min_width"]))
+
+## Summary numbers for the status panel.
+func stats() -> Dictionary:
+	var length := 0.0
+	var f_len := 0.0
+	for t in traces:
+		var l: float = Vector2(t["a"]).distance_to(t["b"])
+		length += l
+		if t["layer"] == "F":
+			f_len += l
+	var conn := connectivity()
+	var pads := 0
+	var nets := {}
+	for it in conn["items"]:
+		if it["kind"] == "pad":
+			pads += 1
+			if it["net"] != "":
+				nets[it["net"]] = true
+	var missing := ratsnest(conn).size()
+	return {"parts": components.size(), "pads": pads, "nets": nets.size(), "traces": traces.size(),
+		"vias": vias.size(), "length_mm": length, "top_mm": f_len, "unrouted": missing,
+		"area_cm2": board_size.x * board_size.y / 100.0}
 
 # ---------------------------------------------------------------- editing --
 
@@ -379,14 +416,16 @@ func to_dict() -> Dictionary:
 	for v in vias:
 		vi.append({"pos": _v(v["pos"]), "size": v["size"], "drill": v["drill"]})
 	return {"format": FILE_FORMAT, "version": FILE_VERSION, "board": _v(board_size),
-		"rules": rules.duplicate(), "components": comps, "traces": tr, "vias": vi}
+		"rules": rules.duplicate(), "preset": preset, "components": comps, "traces": tr, "vias": vi}
 
 func from_dict(d: Dictionary) -> bool:
 	if String(d.get("format", "")) != FILE_FORMAT:
 		return false
 	board_size = _vec(d.get("board", [50, 40]))
+	apply_preset(Rules.DEFAULT_PRESET)
 	for k in d.get("rules", {}):
 		rules[k] = float(d["rules"][k])
+	preset = String(d.get("preset", Rules.DEFAULT_PRESET))
 	components.clear()
 	for c in d.get("components", []):
 		if Footprints.get_def(String(c["fp"])).is_empty():

@@ -113,7 +113,8 @@ func route_connection(line: Dictionary, conn: Dictionary) -> bool:
 	var goal_item := _item_at(items, line["b"])
 	if start_item.is_empty() or goal_item.is_empty():
 		return false
-	var hw := width * 0.5
+	var w: float = doc.net_trace_width(net, width)
+	var hw := w * 0.5
 	var block_f := _blocked(obstacles, "F", hw)
 	var block_b := _blocked(obstacles, "B", hw)
 	# Vias also keep off every SMD pad, our own net included: a via inside a
@@ -204,7 +205,7 @@ func route_connection(line: Dictionary, conn: Dictionary) -> bool:
 				_push(heap_f, heap_s, vg + _h(Vector2i(cx, cy), goal), vs)
 	if found < 0:
 		return false
-	_commit(found, parent, cells, line["a"], line["b"])
+	_commit(found, parent, cells, line["a"], line["b"], w)
 	return true
 
 func _h(a: Vector2i, b: Vector2i) -> float:
@@ -213,7 +214,7 @@ func _h(a: Vector2i, b: Vector2i) -> float:
 	return float(maxi(dx, dy)) + 0.4142 * float(mini(dx, dy))
 
 ## Turns the found state chain into merged straight traces plus vias.
-func _commit(found: int, parent: PackedInt32Array, cells: int, a: Vector2, b: Vector2) -> void:
+func _commit(found: int, parent: PackedInt32Array, cells: int, a: Vector2, b: Vector2, trace_w: float) -> void:
 	var chain := []
 	var s := found
 	while s >= 0:
@@ -225,13 +226,13 @@ func _commit(found: int, parent: PackedInt32Array, cells: int, a: Vector2, b: Ve
 	var prev: Vector2 = chain[0]["p"]
 	var dir := Vector2.ZERO
 	if a.distance_to(prev) > 1e-4:
-		doc.add_trace(a, prev, width, layer)
+		doc.add_trace(a, prev, trace_w, layer)
 	run_start = prev
 	for k in range(1, chain.size()):
 		var p: Vector2 = chain[k]["p"]
 		var l: String = chain[k]["l"]
 		if l != layer:
-			doc.add_trace(run_start, prev, width, layer)
+			doc.add_trace(run_start, prev, trace_w, layer)
 			doc.add_via(prev, via_size, via_drill)
 			layer = l
 			run_start = prev
@@ -239,13 +240,13 @@ func _commit(found: int, parent: PackedInt32Array, cells: int, a: Vector2, b: Ve
 			continue
 		var nd := (p - prev).normalized()
 		if dir != Vector2.ZERO and nd.distance_to(dir) > 1e-3:
-			doc.add_trace(run_start, prev, width, layer)
+			doc.add_trace(run_start, prev, trace_w, layer)
 			run_start = prev
 		dir = nd
 		prev = p
-	doc.add_trace(run_start, prev, width, layer)
+	doc.add_trace(run_start, prev, trace_w, layer)
 	if prev.distance_to(b) > 1e-4:
-		doc.add_trace(prev, b, width, layer)
+		doc.add_trace(prev, b, trace_w, layer)
 
 # ----------------------------------------------------------------- heap --
 
