@@ -79,8 +79,8 @@ func real_pixels_per_mm() -> float:
 	if dpi <= 0.0:
 		dpi = 96.0
 	var content := 1.0
-	if is_inside_tree():
-		content = maxf(0.1, get_viewport().get_final_transform().get_scale().x)
+	if is_inside_tree() and DisplayServer.get_name() != "headless":
+		content = clampf(get_viewport().get_final_transform().get_scale().x, 0.25, 4.0)
 	return dpi / 25.4 / content
 
 ## True 1:1 view: the board appears at its physical size on the screen.
