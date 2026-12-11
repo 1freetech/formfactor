@@ -161,6 +161,8 @@ func _build_ui() -> void:
 	bar.add_child(VSeparator.new())
 	_button(bar, "Undo", "Undo (Ctrl+Z)", undo)
 	_button(bar, "Redo", "Redo (Ctrl+Y)", redo)
+	_button(bar, "Zoom -", "Zoom out (- key or mouse wheel)", func(): canvas.zoom_by(0.8))
+	_button(bar, "Zoom +", "Zoom in (+ key or mouse wheel)", func(): canvas.zoom_by(1.25))
 	_button(bar, "Fit", "Fit the board in view (F)", func(): canvas.fit_board())
 	_button(bar, "1:1", "Show the board at its real physical size on this screen (1)", func(): canvas.actual_size())
 	_button(bar, "Run DRC", "Check the design rules", run_drc)

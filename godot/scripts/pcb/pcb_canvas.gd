@@ -91,6 +91,20 @@ func actual_size() -> void:
 	pan = (size - doc.board_size * zoom) * 0.5
 	queue_redraw()
 
+const ZOOM_MIN := 1.5
+const ZOOM_MAX := 400.0
+
+## Zooms by `factor` keeping the board point under `around` (screen position,
+## default the view centre) fixed.
+func zoom_by(factor: float, around := Vector2(-1, -1)) -> void:
+	if around.x < 0.0:
+		around = size * 0.5
+	var mm := to_board(around)
+	zoom = clampf(zoom * factor, ZOOM_MIN, ZOOM_MAX)
+	pan = around - mm * zoom
+	queue_redraw()
+	status.emit("Zoom %.1fx real size" % (zoom / real_pixels_per_mm()))
+
 func invalidate() -> void:
 	_cache_conn = {}
 	queue_redraw()
@@ -303,11 +317,7 @@ func _gui_input(event: InputEvent) -> void:
 		var mm := to_board(event.position)
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			if event.pressed:
-				var factor := 1.15 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.15
-				var new_zoom := clampf(zoom * factor, 2.0, 400.0)
-				pan = event.position - mm * new_zoom
-				zoom = new_zoom
-				queue_redraw()
+				zoom_by(1.15 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.15, event.position)
 			accept_event()
 			return
 		if event.button_index == MOUSE_BUTTON_MIDDLE or event.button_index == MOUSE_BUTTON_RIGHT:
@@ -355,6 +365,13 @@ func _gui_input(event: InputEvent) -> void:
 				doc.add_via(snap_connect(mm), via_size, via_drill)
 				_emit_changed()
 		accept_event()
+	elif event is InputEventMagnifyGesture:
+		zoom_by(event.factor, event.position)
+		accept_event()
+	elif event is InputEventPanGesture:
+		pan -= event.delta * 8.0
+		queue_redraw()
+		accept_event()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.ctrl_pressed or event.meta_pressed:
 			return
@@ -390,6 +407,10 @@ func _gui_input(event: InputEvent) -> void:
 				fit_board()
 			KEY_1:
 				actual_size()
+			KEY_EQUAL, KEY_PLUS, KEY_KP_ADD:
+				zoom_by(1.25)
+			KEY_MINUS, KEY_KP_SUBTRACT:
+				zoom_by(0.8)
 			_:
 				return
 		accept_event()

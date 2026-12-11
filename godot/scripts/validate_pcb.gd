@@ -149,6 +149,17 @@ func _run() -> void:
 	var ppm: float = editor.canvas.zoom
 	check(ppm > 2.0 and ppm < 8.0, "1:1 view is physical scale (%.2f px/mm)" % ppm)
 
+	var z0: float = editor.canvas.zoom
+	var centre_mm: Vector2 = editor.canvas.to_board(editor.canvas.size * 0.5)
+	editor.canvas.zoom_by(1.25)
+	check(absf(editor.canvas.zoom / z0 - 1.25) < 1e-4, "zoom in grows the view 25%")
+	check(editor.canvas.to_board(editor.canvas.size * 0.5).distance_to(centre_mm) < 1e-3, "zoom keeps the view centre fixed")
+	editor.canvas.zoom_by(0.8)
+	check(absf(editor.canvas.zoom - z0) < 1e-3, "zoom out undoes zoom in")
+	for _i in 60:
+		editor.canvas.zoom_by(1.25)
+	check(editor.canvas.zoom <= editor.canvas.ZOOM_MAX, "zoom is capped")
+
 	# Save / open round trip.
 	var path := out.path_join("example.ffpcb")
 	check(editor.save_path(path), "save .ffpcb")
