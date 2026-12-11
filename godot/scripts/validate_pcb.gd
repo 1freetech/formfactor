@@ -144,6 +144,11 @@ func _run() -> void:
 	check(editor.run_drc().is_empty(), "power-width routing still passes DRC")
 	editor.load_example()
 
+	editor.canvas.size = Vector2(900, 600)
+	editor.canvas.actual_size()
+	var ppm: float = editor.canvas.zoom
+	check(ppm > 2.0 and ppm < 8.0, "1:1 view is physical scale (%.2f px/mm)" % ppm)
+
 	# Save / open round trip.
 	var path := out.path_join("example.ffpcb")
 	check(editor.save_path(path), "save .ffpcb")
@@ -186,6 +191,10 @@ func _run() -> void:
 			await process_frame
 		root.get_texture().get_image().save_png(shot)
 		print("  screenshot ", shot)
+		editor.canvas.actual_size()
+		for _i in 4:
+			await process_frame
+		root.get_texture().get_image().save_png(shot.replace(".png", "-1to1.png"))
 
 	print("RESULT: %s (%d failure(s))" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures else 0)

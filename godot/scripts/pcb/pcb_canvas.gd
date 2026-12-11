@@ -72,6 +72,25 @@ func fit_board() -> void:
 	pan = (size - doc.board_size * zoom) * 0.5
 	queue_redraw()
 
+## Screen pixels (in this control's units) per millimetre of real board, from
+## the display's DPI and the window's content scaling.
+func real_pixels_per_mm() -> float:
+	var dpi := float(DisplayServer.screen_get_dpi())
+	if dpi <= 0.0:
+		dpi = 96.0
+	var content := 1.0
+	if is_inside_tree():
+		content = maxf(0.1, get_viewport().get_final_transform().get_scale().x)
+	return dpi / 25.4 / content
+
+## True 1:1 view: the board appears at its physical size on the screen.
+func actual_size() -> void:
+	if doc == null:
+		return
+	zoom = real_pixels_per_mm()
+	pan = (size - doc.board_size * zoom) * 0.5
+	queue_redraw()
+
 func invalidate() -> void:
 	_cache_conn = {}
 	queue_redraw()
@@ -369,6 +388,8 @@ func _gui_input(event: InputEvent) -> void:
 				queue_redraw()
 			KEY_F:
 				fit_board()
+			KEY_1:
+				actual_size()
 			_:
 				return
 		accept_event()
@@ -393,6 +414,7 @@ func _draw() -> void:
 		for line in doc.ratsnest(_conn()):
 			draw_line(to_screen(line["a"]), to_screen(line["b"]), COL_RATS, 1.0)
 	_draw_selection()
+	_draw_scale_bar()
 	_draw_tool_preview()
 	for m in drc_markers:
 		var p := to_screen(m["at"])
@@ -440,7 +462,9 @@ func _draw_pad(pad: Dictionary, col: Color) -> void:
 	else:
 		_draw_capsule(s["a"], s["b"], s["r"], col)
 	if float(pad["drill"]) > 0.0:
-		draw_circle(to_screen(pad["at"]), float(pad["drill"]) * 0.5 * zoom, COL_BG)
+		var hole_r := float(pad["drill"]) * 0.5 * zoom
+		draw_circle(to_screen(pad["at"]), hole_r + 1.0, Color("8a7418"))
+		draw_circle(to_screen(pad["at"]), hole_r, COL_BG)
 
 func _draw_pads() -> void:
 	var conn := _conn()
@@ -476,6 +500,23 @@ func _draw_silk() -> void:
 			draw_line(to_screen(Vector2(c["pos"]) + Footprints.rotate(seg[0], c["rot"])), to_screen(Vector2(c["pos"]) + Footprints.rotate(seg[1], c["rot"])), COL_SILK, w)
 		for r in PcbFont.rects(String(c["ref"]), doc.ref_position(c), 1.0):
 			draw_rect(Rect2(to_screen(r.position), r.size * zoom), COL_SILK)
+
+func _draw_scale_bar() -> void:
+	var font := get_theme_default_font()
+	var nice := [0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0]
+	var len_mm: float = nice[0]
+	for n in nice:
+		if n * zoom <= 160.0:
+			len_mm = n
+	var y := size.y - 22.0
+	var x0 := 16.0
+	var x1 := x0 + len_mm * zoom
+	draw_line(Vector2(x0, y), Vector2(x1, y), Color.WHITE, 2.0)
+	draw_line(Vector2(x0, y - 5), Vector2(x0, y + 5), Color.WHITE, 2.0)
+	draw_line(Vector2(x1, y - 5), Vector2(x1, y + 5), Color.WHITE, 2.0)
+	var real := zoom / real_pixels_per_mm()
+	var label := "%s mm   |   view %.1fx real size%s" % [("%d" % len_mm) if len_mm >= 1.0 else str(len_mm), real, "  (1:1)" if absf(real - 1.0) < 0.03 else ""]
+	draw_string(font, Vector2(x0, y - 10), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.85))
 
 func _draw_selection() -> void:
 	if selection.is_empty():

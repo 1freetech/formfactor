@@ -162,6 +162,7 @@ func _build_ui() -> void:
 	_button(bar, "Undo", "Undo (Ctrl+Z)", undo)
 	_button(bar, "Redo", "Redo (Ctrl+Y)", redo)
 	_button(bar, "Fit", "Fit the board in view (F)", func(): canvas.fit_board())
+	_button(bar, "1:1", "Show the board at its real physical size on this screen (1)", func(): canvas.actual_size())
 	_button(bar, "Run DRC", "Check the design rules", run_drc)
 	_button(bar, "Auto-route", "Draw every missing connection automatically", autoroute)
 	_button(bar, "Unroute all", "Remove every trace and via (parts and connections stay)", unroute_all)
