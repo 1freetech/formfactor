@@ -124,7 +124,11 @@ static func _build() -> void:
 		_pad("2", Vector2(2.54, 0), Vector2(2.6, 2.6), SHAPE_CIRCLE, 1.3),
 	], _box(Vector2(5.1, 4.1)), Vector2(5.35, 4.35), false)
 
-	_add("MountingHole_3.2mm_M3_Pad", "Mounting Hole M3", "H", "MountingHole", [
+	_add("MountingHole_2.2mm_M2_Pad", "Mounting Hole M2 (small)", "H", "MountingHole", [
+		_pad("1", Vector2.ZERO, Vector2(3.8, 3.8), SHAPE_CIRCLE, 2.2),
+	], [], Vector2(2.0, 2.0), false)
+
+	_add("MountingHole_3.2mm_M3_Pad", "Mounting Hole M3 (large)", "H", "MountingHole", [
 		_pad("1", Vector2.ZERO, Vector2(6.0, 6.0), SHAPE_CIRCLE, 3.2),
 	], [], Vector2(3.25, 3.25), false)
 

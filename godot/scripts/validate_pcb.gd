@@ -30,7 +30,7 @@ func _run() -> void:
 		out = OS.get_user_data_dir().path_join("pcb_validate")
 	DirAccess.make_dir_recursive_absolute(out)
 
-	check(Footprints.ids().size() >= 18, "footprint library has %d footprints" % Footprints.ids().size())
+	check(Footprints.ids().size() >= 19, "footprint library has %d footprints" % Footprints.ids().size())
 
 	var editor = load("res://scenes/pcb_editor.tscn").instantiate()
 	root.add_child(editor)

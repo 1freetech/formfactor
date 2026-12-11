@@ -531,8 +531,8 @@ static func example_dict() -> Dictionary:
 	d.add_component("R_0805_2012Metric", Vector2(22, 10), 0, "R1", "1k")
 	d.add_component("LED_0805_2012Metric", Vector2(30, 10), 0, "D1", "Red")
 	d.add_component("CP_Radial_D5.0mm_P2.00mm", Vector2(22, 22), 0, "C1", "10u")
-	for p in [Vector2(4, 4), Vector2(41, 4), Vector2(4, 26), Vector2(41, 26)]:
-		d.add_component("MountingHole_3.2mm_M3_Pad", p)
+	for p in [Vector2(3, 3), Vector2(42, 3), Vector2(3, 27), Vector2(42, 27)]:
+		d.add_component("MountingHole_2.2mm_M2_Pad", p)
 	for n in [["J1", "1", "VIN"], ["J1", "2", "GND"], ["R1", "1", "VIN"], ["R1", "2", "LED_A"],
 			["D1", "1", "LED_A"], ["D1", "2", "GND"], ["C1", "1", "VIN"], ["C1", "2", "GND"]]:
 		d.set_pad_net(n[0], n[1], n[2])
