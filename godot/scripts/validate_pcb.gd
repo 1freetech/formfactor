@@ -7,7 +7,6 @@ const Doc = preload("res://scripts/pcb/pcb_document.gd")
 const FabExport = preload("res://scripts/pcb/pcb_fab_export.gd")
 const Footprints = preload("res://scripts/pcb/pcb_footprints.gd")
 const Rules = preload("res://scripts/pcb/pcb_rules.gd")
-const Lex = preload("res://scripts/pcb/pcb_lexicon.gd")
 
 var failures := 0
 
@@ -133,19 +132,6 @@ func _run() -> void:
 	check(pd.preset == "Fine (5 mil / 0.127 mm)", "preset survives save/load")
 	var st: Dictionary = editor.doc.stats()
 	check(st["parts"] == 8 and st["nets"] == 3 and st["unrouted"] == 0, "board stats: %s" % str(st))
-	check(Lex.search("annular").size() >= 1 and Lex.search("annular")[0]["id"] == "annular_ring", "lexicon search finds annular ring")
-	check(Lex.search("zzzz-nothing").is_empty(), "lexicon search can come up empty")
-	var broken_links := 0
-	for e in Lex.ENTRIES:
-		for sid in e["see"]:
-			if Lex.by_id(sid).is_empty():
-				broken_links += 1
-				print("     broken see-also: ", e["id"], " -> ", sid)
-	check(broken_links == 0, "every lexicon cross-reference resolves (%d entries)" % Lex.ENTRIES.size())
-	for kind in Lex.ISSUE_TERMS:
-		check(not Lex.for_issue(kind).is_empty(), "DRC issue '%s' links to a lexicon entry" % kind)
-	editor.open_lexicon("via")
-	check(editor._lexicon.current_id == "via" and editor._tabs.current_tab == 1, "editor opens the Lexicon tab at a term")
 	# Power nets route wider than signals.
 	editor.unroute_all()
 	editor.autoroute()
@@ -200,11 +186,6 @@ func _run() -> void:
 			await process_frame
 		root.get_texture().get_image().save_png(shot)
 		print("  screenshot ", shot)
-		editor.canvas.select({"type": "trace", "index": 0})
-		editor.open_lexicon("annular_ring")
-		for _i in 6:
-			await process_frame
-		root.get_texture().get_image().save_png(shot.replace(".png", "-lexicon.png"))
 
 	print("RESULT: %s (%d failure(s))" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures else 0)

@@ -9,8 +9,6 @@ const FabExport = preload("res://scripts/pcb/pcb_fab_export.gd")
 const Canvas = preload("res://scripts/pcb/pcb_canvas.gd")
 const AutoRoute = preload("res://scripts/pcb/pcb_autoroute.gd")
 const Rules = preload("res://scripts/pcb/pcb_rules.gd")
-const Lex = preload("res://scripts/pcb/pcb_lexicon.gd")
-const LexPanel = preload("res://scripts/pcb/pcb_lexicon_panel.gd")
 
 const APP_NAME := "FormFactor PCB"
 const MAX_UNDO := 200
@@ -39,10 +37,7 @@ var _open_dialog: FileDialog
 var _save_dialog: FileDialog
 var _export_dialog: FileDialog
 var _syncing := false
-var _tabs: TabContainer
-var _lexicon
 var _preset_btn: OptionButton
-var _drc_help: Button
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -206,27 +201,17 @@ func _build_ui() -> void:
 	var right := VBoxContainer.new()
 	right.custom_minimum_size.x = 320
 	mid.add_child(right)
-	_tabs = TabContainer.new()
-	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right.add_child(_tabs)
+	_label(right, "Inspector")
 	var scroll := ScrollContainer.new()
-	scroll.name = "Inspector"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_tabs.add_child(scroll)
+	right.add_child(scroll)
 	_inspector = VBoxContainer.new()
 	_inspector.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_inspector)
-	_lexicon = LexPanel.new()
-	_lexicon.name = "Lexicon"
-	_tabs.add_child(_lexicon)
 	right.add_child(HSeparator.new())
-	var drc_row := HBoxContainer.new()
-	right.add_child(drc_row)
-	_drc_summary = _label(drc_row, "Design rule check: not run yet")
-	_drc_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_drc_summary = _label(right, "Design rule check: not run yet")
 	_drc_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_drc_help = _button(drc_row, "What's this?", "Explain the selected issue in the Lexicon", _explain_issue)
-	_drc_help.disabled = true
 	_drc_list = ItemList.new()
 	_drc_list.custom_minimum_size.y = 170
 	_drc_list.item_selected.connect(_on_drc_pick)
@@ -284,7 +269,7 @@ func _refresh_inspector() -> void:
 	var sel: Dictionary = canvas.selection
 	if sel.is_empty():
 		var st: Dictionary = doc.stats()
-		var intro := _label(_inspector, "Follow the numbered steps across the top:\n1 Place parts   2 Connect pads   3 Auto-route\n4 Check   5 Export for ordering\n\nStuck on a word? Open the Lexicon tab.")
+		var intro := _label(_inspector, "Follow the numbered steps across the top:\n1 Place parts   2 Connect pads   3 Auto-route\n4 Check   5 Export for ordering")
 		intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_inspector.add_child(HSeparator.new())
 		_label(_inspector, "Board  %.0f x %.0f mm  (%.1f cm2)" % [doc.board_size.x, doc.board_size.y, st["area_cm2"]])
@@ -320,7 +305,6 @@ func _refresh_inspector() -> void:
 			var amps := Rules.trace_amps(float(t["width"]), 1.0, 10.0, true)
 			var info := _label(_inspector, "Carries about %.2f A (1 oz, 10 C rise)\nResistance about %.1f milliohm" % [amps, Rules.trace_ohms(float(t["width"]), tlen) * 1000.0])
 			info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			_button(_inspector, "What's current capacity?", "", func(): open_lexicon("ampacity"))
 			_field(_inspector, "Width (mm)", "%.2f" % float(t["width"]), func(v): if v.is_valid_float(): _edit(func(): t["width"] = maxf(0.05, v.to_float())))
 			_button(_inspector, "Move to other layer", "", func(): _edit(func(): t["layer"] = "B" if t["layer"] == "F" else "F"))
 			_button(_inspector, "Delete trace", "", func(): canvas.delete_selection())
@@ -501,26 +485,12 @@ func run_drc() -> Array:
 	_drc_list.clear()
 	for issue in last_issues:
 		_drc_list.add_item("[%s] %s" % [issue["type"], issue["message"]])
-	_drc_help.disabled = true
 	_drc_summary.text = "Design rule check: %s" % ("passed - ready to export" if last_issues.is_empty() else "%d issue(s)" % last_issues.size())
 	_status.text = "Check passed. Next: 5 Export for ordering." if last_issues.is_empty() else "Check found %d issue(s); click one in the list to jump to it." % last_issues.size()
 	canvas.queue_redraw()
 	return last_issues
 
-func open_lexicon(id: String) -> void:
-	_tabs.current_tab = 1
-	_lexicon.show_term(id)
-
-func _explain_issue() -> void:
-	var sel := _drc_list.get_selected_items()
-	if sel.is_empty() or sel[0] >= last_issues.size():
-		return
-	var term: Dictionary = Lex.for_issue(String(last_issues[sel[0]]["type"]))
-	if not term.is_empty():
-		open_lexicon(term["id"])
-
 func _on_drc_pick(i: int) -> void:
-	_drc_help.disabled = false
 	var at: Vector2 = last_issues[i]["at"]
 	canvas.pan = canvas.size * 0.5 - at * canvas.zoom
 	canvas.queue_redraw()

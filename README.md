@@ -4,8 +4,6 @@
 
 ![FormFactor PCB 2.0 editing an LED board](docs/formfactor-pcb-2.0.png)
 
-![The built-in Lexicon explaining annular ring](docs/formfactor-pcb-2.0-lexicon.png)
-
 ## Download
 
 - **Windows:** [FormFactor for Windows (zip)](https://github.com/1freetech/formfactor/releases/download/latest/FormFactor-Windows-x64.zip). Extract it, then double-click `PLAY_FORMFACTOR.bat`.
@@ -22,7 +20,7 @@ The buttons across the top walk you through a whole board:
 4. **Check**: the design-rule check covers clearance, trace width, drills, board edge, shorts, overlapping parts and anything left unconnected. Click an issue to jump to it.
 5. **Export for ordering**: one zip with Gerber RS-274X (X2) copper, mask, paste, silkscreen and outline layers, an Excellon drill file, a BOM and a pick-and-place file. Upload it to any PCB maker.
 
-**Learn as you go.** The **Lexicon** tab on the right is a searchable glossary of board-design terms (via, clearance, annular ring, Gerber, ...). Check results have a "What's this?" button that opens the matching entry, and selecting a trace shows how much current it can carry (IPC-2221, 1 oz copper, 10 C rise).
+**Know your limits.** Selecting a trace shows how much current it can carry (IPC-2221, 1 oz copper, 10 C rise).
 
 **Rule presets.** Pick limits that match your board house (Safe default, Fab 2-layer standard, Fine 5 mil, Higher voltage). Auto-route and Check both use them, and power nets such as GND, VCC and VIN are routed wider automatically. Preset numbers follow published two-layer limits with margin; confirm them against your fabricator's current capability page.
 
